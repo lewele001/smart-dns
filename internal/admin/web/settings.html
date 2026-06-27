@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DNS Admin - 设置</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body class="bg-gray-100 flex min-h-screen">
+
+  <nav class="w-56 min-h-screen bg-indigo-900 text-white flex flex-col flex-shrink-0">
+    <div class="px-5 py-6"><div class="text-xl font-bold">DNS Router</div><div class="text-indigo-300 text-xs mt-0.5">管理后台</div></div>
+    <ul class="flex-1 px-3 space-y-1">
+      <li><a href="/index.html"    class="nav-link flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-indigo-700 text-sm">📊 Dashboard</a></li>
+      <li><a href="/zones.html"    class="nav-link flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-indigo-700 text-sm">🌐 Zones</a></li>
+      <li><a href="/health.html"   class="nav-link flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-indigo-700 text-sm">❤️ 健康状态</a></li>
+      <li><a href="/settings.html" class="nav-link flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-indigo-700 text-sm">⚙️ 设置</a></li>
+    </ul>
+    <div class="px-5 py-4"><button id="logout-btn" class="text-indigo-300 hover:text-white text-sm">退出登录</button></div>
+  </nav>
+
+  <main class="flex-1 p-8 overflow-auto">
+    <div class="max-w-3xl mx-auto space-y-6">
+      <h1 class="text-2xl font-bold text-gray-800">系统设置</h1>
+
+      <!-- 提示横幅 -->
+      <div class="bg-yellow-50 border border-yellow-200 text-yellow-800 rounded-lg px-4 py-3 text-sm">
+        ⚠️ DNS 监听地址、日志级别等部分设置需要重启服务才能生效。缓存和速率限制修改即时写入配置文件，但运行时行为须重启后生效。
+      </div>
+
+      <!-- DNS -->
+      <div class="bg-white rounded-xl shadow-sm p-6">
+        <h2 class="font-semibold text-gray-700 mb-4">DNS 服务器</h2>
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="block text-sm text-gray-600 mb-1">监听地址（重启生效）</label>
+            <input id="dns-listen" type="text" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+          </div>
+          <div>
+            <label class="block text-sm text-gray-600 mb-1">日志级别</label>
+            <select id="log-level" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+              <option value="debug">debug</option>
+              <option value="info">info</option>
+              <option value="warn">warn</option>
+              <option value="error">error</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- 上游 DNS -->
+      <div class="bg-white rounded-xl shadow-sm p-6">
+        <h2 class="font-semibold text-gray-700 mb-4">上游 DNS 服务器</h2>
+        <div>
+          <label class="block text-sm text-gray-600 mb-1">服务器地址（每行一个，格式：IP:端口）</label>
+          <textarea id="upstream-servers" rows="4"
+                    class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm font-mono focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+                    placeholder="8.8.8.8:53&#10;8.8.4.4:53"></textarea>
+        </div>
+      </div>
+
+      <!-- 缓存 -->
+      <div class="bg-white rounded-xl shadow-sm p-6">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="font-semibold text-gray-700">DNS 缓存</h2>
+          <div class="flex items-center gap-2">
+            <label class="text-sm text-gray-600">启用</label>
+            <input type="checkbox" id="cache-enabled" class="w-4 h-4">
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="block text-sm text-gray-600 mb-1">最大条目数</label>
+            <input id="cache-max" type="number" min="100"
+                   class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+          </div>
+          <div>
+            <label class="block text-sm text-gray-600 mb-1">默认 TTL（秒）</label>
+            <input id="cache-ttl" type="number" min="1"
+                   class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+          </div>
+        </div>
+        <div class="mt-4">
+          <button onclick="clearCache()" class="bg-orange-100 hover:bg-orange-200 text-orange-800 px-4 py-2 rounded-lg text-sm transition-colors">清空缓存</button>
+        </div>
+      </div>
+
+      <!-- 速率限制 -->
+      <div class="bg-white rounded-xl shadow-sm p-6">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="font-semibold text-gray-700">速率限制</h2>
+          <div class="flex items-center gap-2">
+            <label class="text-sm text-gray-600">启用</label>
+            <input type="checkbox" id="rl-enabled" class="w-4 h-4">
+          </div>
+        </div>
+        <div>
+          <label class="block text-sm text-gray-600 mb-1">每 IP 每秒最大查询数</label>
+          <input id="rl-qps" type="number" min="1"
+                 class="w-48 border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+        </div>
+      </div>
+
+      <div class="flex justify-end">
+        <button onclick="saveSettings()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-2 rounded-lg text-sm transition-colors">保存设置</button>
+      </div>
+    </div>
+  </main>
+
+  <script src="/static/app.js"></script>
+  <script>
+    initNav();
+
+    async function loadSettings() {
+      const res = await api.get('/api/settings');
+      if (!res || !res.ok) return;
+      const s = res.data;
+      document.getElementById('dns-listen').value     = s.dns?.listen || '';
+      document.getElementById('log-level').value      = s.logging?.level || 'info';
+      document.getElementById('upstream-servers').value = (s.upstream?.servers || []).join('\n');
+      document.getElementById('cache-enabled').checked = s.cache?.enabled ?? false;
+      document.getElementById('cache-max').value      = s.cache?.max_size || 10000;
+      document.getElementById('cache-ttl').value      = s.cache?.default_ttl || 300;
+      document.getElementById('rl-enabled').checked   = s.rate_limit?.enabled ?? false;
+      document.getElementById('rl-qps').value         = s.rate_limit?.queries_per_sec || 100;
+    }
+
+    async function saveSettings() {
+      const servers = document.getElementById('upstream-servers').value
+        .split('\n').map(s => s.trim()).filter(Boolean);
+
+      const payload = {
+        dns:      { listen: document.getElementById('dns-listen').value },
+        logging:  { level: document.getElementById('log-level').value },
+        upstream: { servers },
+        cache:    {
+          enabled:     document.getElementById('cache-enabled').checked,
+          max_size:    parseInt(document.getElementById('cache-max').value) || 10000,
+          default_ttl: parseInt(document.getElementById('cache-ttl').value) || 300,
+        },
+        rate_limit: {
+          enabled:         document.getElementById('rl-enabled').checked,
+          queries_per_sec: parseInt(document.getElementById('rl-qps').value) || 100,
+        },
+      };
+
+      const res = await api.put('/api/settings', payload);
+      if (res && res.ok) showToast(res.data.message || '设置已保存');
+      else showToast(res?.error || '保存失败', 'error');
+    }
+
+    async function clearCache() {
+      const res = await api.post('/api/cache/clear');
+      if (res && res.ok) showToast('缓存已清空');
+      else showToast(res?.error || '清空失败', 'error');
+    }
+
+    loadSettings();
+  </script>
+</body>
+</html>

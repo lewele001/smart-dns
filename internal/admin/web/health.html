@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DNS Admin - 健康状态</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body class="bg-gray-100 flex min-h-screen">
+
+  <nav class="w-56 min-h-screen bg-indigo-900 text-white flex flex-col flex-shrink-0">
+    <div class="px-5 py-6"><div class="text-xl font-bold">DNS Router</div><div class="text-indigo-300 text-xs mt-0.5">管理后台</div></div>
+    <ul class="flex-1 px-3 space-y-1">
+      <li><a href="/index.html"    class="nav-link flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-indigo-700 text-sm">📊 Dashboard</a></li>
+      <li><a href="/zones.html"    class="nav-link flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-indigo-700 text-sm">🌐 Zones</a></li>
+      <li><a href="/health.html"   class="nav-link flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-indigo-700 text-sm">❤️ 健康状态</a></li>
+      <li><a href="/settings.html" class="nav-link flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-indigo-700 text-sm">⚙️ 设置</a></li>
+    </ul>
+    <div class="px-5 py-4"><button id="logout-btn" class="text-indigo-300 hover:text-white text-sm">退出登录</button></div>
+  </nav>
+
+  <main class="flex-1 p-8 overflow-auto">
+    <div class="max-w-5xl mx-auto">
+      <div class="flex items-center justify-between mb-6">
+        <h1 class="text-2xl font-bold text-gray-800">健康状态</h1>
+        <span id="refresh-indicator" class="text-xs text-gray-400"></span>
+      </div>
+
+      <div class="bg-white rounded-xl shadow-sm overflow-hidden">
+        <table class="w-full data-table">
+          <thead class="bg-gray-50 text-xs text-gray-500 uppercase">
+            <tr>
+              <th class="px-6 py-3 text-left">域名</th>
+              <th class="px-6 py-3 text-left">IP</th>
+              <th class="px-6 py-3 text-left">状态</th>
+              <th class="px-6 py-3 text-left">连续成功</th>
+              <th class="px-6 py-3 text-left">连续失败</th>
+              <th class="px-6 py-3 text-left">手动覆盖</th>
+            </tr>
+          </thead>
+          <tbody id="health-tbody" class="divide-y divide-gray-100 text-sm"></tbody>
+        </table>
+        <div id="no-data" class="hidden px-6 py-10 text-center text-gray-400">暂无健康检查数据（所有 Zone 均未配置 health_check）</div>
+      </div>
+    </div>
+  </main>
+
+  <script src="/static/app.js"></script>
+  <script>
+    initNav();
+
+    async function loadHealth() {
+      const res = await api.get('/api/health');
+      if (!res) return;
+
+      const state = res.data;
+      const tbody = document.getElementById('health-tbody');
+      const noData = document.getElementById('no-data');
+      const rows = [];
+
+      for (const [domain, ipMap] of Object.entries(state)) {
+        for (const [ip, status] of Object.entries(ipMap)) {
+          rows.push({ domain, ip, ...status });
+        }
+      }
+
+      if (!rows.length) {
+        tbody.innerHTML = '';
+        noData.classList.remove('hidden');
+        return;
+      }
+      noData.classList.add('hidden');
+
+      tbody.innerHTML = rows.map(row => `
+        <tr>
+          <td class="px-6 py-3 font-medium">${row.domain}</td>
+          <td class="px-6 py-3 font-mono text-xs">${row.ip}</td>
+          <td class="px-6 py-3">${healthBadge(row.Healthy)}</td>
+          <td class="px-6 py-3 text-green-600">${row.ConsecutiveSuccesses}</td>
+          <td class="px-6 py-3 text-red-600">${row.ConsecutiveFailures}</td>
+          <td class="px-6 py-3 space-x-2">
+            <button onclick="override('${row.domain}','${row.ip}',true)"
+                    class="text-xs bg-green-100 hover:bg-green-200 text-green-800 px-2 py-0.5 rounded">标记健康</button>
+            <button onclick="override('${row.domain}','${row.ip}',false)"
+                    class="text-xs bg-red-100 hover:bg-red-200 text-red-800 px-2 py-0.5 rounded">标记故障</button>
+          </td>
+        </tr>
+      `).join('');
+
+      document.getElementById('refresh-indicator').textContent = '刷新于 ' + new Date().toLocaleTimeString();
+    }
+
+    async function override(domain, ip, healthy) {
+      const res = await api.put(`/api/health/${domain}/${ip}`, { healthy });
+      if (res && res.ok) {
+        showToast(`${ip} 已标记为 ${healthy ? '健康' : '故障'}`);
+        loadHealth();
+      } else {
+        showToast(res?.error || '操作失败', 'error');
+      }
+    }
+
+    loadHealth();
+    setInterval(loadHealth, 5000);
+  </script>
+</body>
+</html>

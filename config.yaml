@@ -1,0 +1,130 @@
+# DNS智能路由配置
+
+dns:
+  listen: "0.0.0.0:53"
+  tcp_enabled: true
+  udp_enabled: true
+  timeout: 5s
+
+# 监控服务器
+metrics:
+  enabled: true
+  listen: ":8080"
+
+# 日志配置
+logging:
+  level: info
+  format: json
+
+# GeoIP数据库路径(可选 - 仅在使用geo路由时需要)
+# 下载地址: https://dev.maxmind.com/geoip/geoip2/geolite2/
+geoip:
+  database: ""  # 留空或注释掉此行以禁用GeoIP
+
+# DNS区域配置
+zones:
+  # 示例1: 加权轮询
+  api.example.com:
+    type: weighted
+    ttl: 60
+    records:
+      - ip: 192.168.1.10
+        weight: 70
+      - ip: 192.168.1.11
+        weight: 30
+    health_check:
+      type: http
+      port: 80
+      path: /health
+      interval: 10s
+      timeout: 5s
+      healthy_threshold: 2
+      unhealthy_threshold: 3
+
+  # 示例2: 地理位置路由 (需要GeoIP数据库)
+  # cdn.example.com:
+  #   type: geo
+  #   ttl: 300
+  #   records:
+  #     - ip: 1.1.1.1
+  #       region: us-east
+  #       country: US
+  #     - ip: 2.2.2.2
+  #       region: eu-west
+  #       country: GB
+  #     - ip: 3.3.3.3
+  #       region: ap-southeast
+  #       country: SG
+  #   health_check:
+  #     type: tcp
+  #     port: 443
+  #     interval: 30s
+  #     timeout: 3s
+
+  # 示例3: 延迟优化路由
+  app.example.com:
+    type: latency
+    ttl: 60
+    records:
+      - ip: 10.0.1.10
+      - ip: 10.0.2.10
+      - ip: 10.0.3.10
+    probe_interval: 60s
+    health_check:
+      type: http
+      port: 8080
+      path: /ping
+      interval: 15s
+      timeout: 5s
+
+  # 示例4: 故障转移
+  db.example.com:
+    type: failover
+    ttl: 30
+    records:
+      - ip: 192.168.10.1
+        priority: 1  # 主服务器
+      - ip: 192.168.10.2
+        priority: 2  # 备用服务器
+    health_check:
+      type: tcp
+      port: 3306
+      interval: 5s
+      timeout: 3s
+      healthy_threshold: 2
+      unhealthy_threshold: 2
+
+  # 示例5: 随机路由
+  test.example.com:
+    type: random
+    ttl: 60
+    records:
+      - ip: 172.16.1.10
+      - ip: 172.16.1.11
+      - ip: 172.16.1.12
+
+# 默认上游DNS服务器(用于转发未配置的域名)
+upstream:
+  servers:
+    - 8.8.8.8:53
+    - 8.8.4.4:53
+    - 1.1.1.1:53
+  timeout: 3s
+
+# 缓存配置
+cache:
+  enabled: true
+  max_size: 10000
+  default_ttl: 300
+
+# 速率限制配置（防DNS放大攻击）
+rate_limit:
+  enabled: true
+  queries_per_sec: 100
+
+# Web 管理后台
+admin:
+  enabled: true
+  listen: ":8081"
+  username: "admin"
+  password: "changeme"

@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DNS Admin - Dashboard</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body class="bg-gray-100 flex min-h-screen">
+
+  <!-- Sidebar -->
+  <nav class="w-56 min-h-screen bg-indigo-900 text-white flex flex-col flex-shrink-0">
+    <div class="px-5 py-6">
+      <div class="text-xl font-bold">DNS Router</div>
+      <div class="text-indigo-300 text-xs mt-0.5">管理后台</div>
+    </div>
+    <ul class="flex-1 px-3 space-y-1">
+      <li><a href="/index.html"    class="nav-link flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-indigo-700 text-sm">📊 Dashboard</a></li>
+      <li><a href="/zones.html"    class="nav-link flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-indigo-700 text-sm">🌐 Zones</a></li>
+      <li><a href="/health.html"   class="nav-link flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-indigo-700 text-sm">❤️ 健康状态</a></li>
+      <li><a href="/settings.html" class="nav-link flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-indigo-700 text-sm">⚙️ 设置</a></li>
+    </ul>
+    <div class="px-5 py-4">
+      <button id="logout-btn" class="text-indigo-300 hover:text-white text-sm">退出登录</button>
+    </div>
+  </nav>
+
+  <!-- Main -->
+  <main class="flex-1 p-8 overflow-auto">
+    <div class="max-w-5xl mx-auto">
+      <div class="flex items-center justify-between mb-6">
+        <h1 class="text-2xl font-bold text-gray-800">Dashboard</h1>
+        <span id="refresh-indicator" class="text-xs text-gray-400"></span>
+      </div>
+
+      <!-- 统计卡片 -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+        <div class="bg-white rounded-xl p-5 shadow-sm">
+          <div class="text-xs text-gray-500 mb-1">运行时长</div>
+          <div id="stat-uptime" class="text-2xl font-bold text-indigo-600">—</div>
+        </div>
+        <div class="bg-white rounded-xl p-5 shadow-sm">
+          <div class="text-xs text-gray-500 mb-1">查询总数</div>
+          <div id="stat-queries" class="text-2xl font-bold text-blue-600">—</div>
+        </div>
+        <div class="bg-white rounded-xl p-5 shadow-sm">
+          <div class="text-xs text-gray-500 mb-1">缓存条目</div>
+          <div id="stat-cache" class="text-2xl font-bold text-green-600">—</div>
+        </div>
+        <div class="bg-white rounded-xl p-5 shadow-sm">
+          <div class="text-xs text-gray-500 mb-1">Zone 数量</div>
+          <div id="stat-zones" class="text-2xl font-bold text-purple-600">—</div>
+        </div>
+      </div>
+
+      <!-- Zone 概览 -->
+      <div class="bg-white rounded-xl shadow-sm overflow-hidden">
+        <div class="px-6 py-4 border-b border-gray-100 font-semibold text-gray-700">Zone 健康概览</div>
+        <table class="w-full data-table">
+          <thead class="bg-gray-50 text-xs text-gray-500 uppercase">
+            <tr>
+              <th class="px-6 py-3 text-left">域名</th>
+              <th class="px-6 py-3 text-left">类型</th>
+              <th class="px-6 py-3 text-left">后端数</th>
+              <th class="px-6 py-3 text-left">健康</th>
+            </tr>
+          </thead>
+          <tbody id="zones-tbody" class="divide-y divide-gray-100 text-sm"></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <script src="/static/app.js"></script>
+  <script>
+    initNav();
+
+    async function loadDashboard() {
+      const [statsRes, zonesRes] = await Promise.all([
+        api.get('/api/stats'),
+        api.get('/api/zones'),
+      ]);
+      if (!statsRes || !zonesRes) return;
+
+      const s = statsRes.data;
+      document.getElementById('stat-uptime').textContent  = formatUptime(s.uptime_seconds);
+      document.getElementById('stat-queries').textContent = (s.queries_total ?? 0).toLocaleString();
+      document.getElementById('stat-cache').textContent   = `${s.cache_size ?? 0} / ${s.cache_max_size ?? 0}`;
+      document.getElementById('stat-zones').textContent   = s.zones_count ?? 0;
+
+      const tbody = document.getElementById('zones-tbody');
+      tbody.innerHTML = zonesRes.data.map(z => {
+        const total   = z.records.length;
+        const healthy = z.records.filter(r => r.healthy).length;
+        const allOk   = healthy === total;
+        return `<tr>
+          <td class="px-6 py-3 font-medium">${z.domain}</td>
+          <td class="px-6 py-3"><span class="bg-indigo-50 text-indigo-700 text-xs px-2 py-0.5 rounded">${z.type}</span></td>
+          <td class="px-6 py-3">${total}</td>
+          <td class="px-6 py-3">${allOk
+            ? `<span class="text-green-600 font-semibold">${healthy}/${total} ✓</span>`
+            : `<span class="text-red-600 font-semibold">${healthy}/${total}</span>`
+          }</td>
+        </tr>`;
+      }).join('');
+
+      document.getElementById('refresh-indicator').textContent = '刷新于 ' + new Date().toLocaleTimeString();
+    }
+
+    loadDashboard();
+    setInterval(loadDashboard, 10000);
+  </script>
+</body>
+</html>

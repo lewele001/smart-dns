@@ -1,0 +1,37 @@
+# Binaries
+bin/
+dns-router
+dns-router-*
+
+# Build artifacts
+*.exe
+*.dll
+*.so
+*.dylib
+
+# Test files
+*.test
+*.out
+coverage.txt
+coverage.html
+
+# Log files
+*.log
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Config (keep template)
+config.local.yaml
+
+# GeoIP database
+*.mmdb
+GeoLite2-*
